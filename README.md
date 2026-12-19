@@ -162,9 +162,11 @@ contract_type    n  eventos  taxa_%
 
 ---
 
-## Case real: refatoração ponta a ponta com o DS-AI Workflow
+## Cases reais: refatorações ponta a ponta com o DS-AI Workflow
 
-O primeiro projeto real migrado para esta arquitetura foi o [**One Bank — Previsão de Churn Bancário**](https://github.com/ASCCJR/One_Bank_Churn_Prediction) ([PR #2](https://github.com/ASCCJR/One_Bank_Churn_Prediction/pull/2)), evoluindo um protótipo exploratório em notebook único para uma base modular, auditável e reproduzível com `uv`, Medalhão leve e notebooks Jupytext.
+Dois projetos públicos foram migrados de notebooks monolíticos exploratórios para esta arquitetura — cobrindo tanto **Machine Learning supervisionado (anti-leakage + OOF/ROI)** quanto **EDA pesada com Arquitetura Medalhão real (Bronze → Silver → Gold)**:
+
+### 1. Machine Learning e ROI — [One Bank Churn Prediction](https://github.com/ASCCJR/One_Bank_Churn_Prediction) ([PR #2](https://github.com/ASCCJR/One_Bank_Churn_Prediction/pull/2))
 
 | Dimensão | Protótipo inicial (v1) | Após adoção do DS-AI Workflow (v2) |
 | :--- | :--- | :--- |
@@ -174,4 +176,13 @@ O primeiro projeto real migrado para esta arquitetura foi o [**One Bank — Prev
 | **Escolha de limiar e ROI** | Régua fixa `0.30` avaliada no teste | Otimização **OOF no treino** (`thr = 0.06`, ótimo de Bayes) + ROI na mesma base contábil (**+R$ 776,3k** irrestrito · **+R$ 622,8k / 892,8% ROI** em capacidade restrita) |
 | **Reprodutibilidade & qualidade** | `requirements.txt` manual, zero testes | `pyproject.toml` + `uv` (Python 3.12), `pytest` (**5/5**) e `ruff` (**0 erros**) |
 
-> O ganho mais visível do fluxo Humano + IA foi a **velocidade de auditoria**: em vez de inspecionar um JSON de 1,36 MB cheio de base64, o agente leu todos os outputs em texto limpo via `read_outputs.py`, identificou melhorias metodológicas reais (escala, OOF, *training-serving skew* e contabilidade de ROI) e executou toda a migração mantendo testes e gráficos sincronizados.
+### 2. EDA Pesada e Arquitetura Medalhão — [Online Retail EDA](https://github.com/ASCCJR/Online_Retail_EDA) ([PR #1](https://github.com/ASCCJR/Online_Retail_EDA/pull/1))
+
+| Dimensão | Protótipo inicial (v1) | Após adoção do DS-AI Workflow (v2) |
+| :--- | :--- | :--- |
+| **Estrutura e performance** | 1 notebook monolítico (2,56 MB, 99 células) lendo `.xlsx` via URL (~50 s) | **Bronze → Silver → 6 tabelas Gold em Parquet** via `calamine` (notebooks carregam 531k linhas em **< 0,2 s**) |
+| **Qualidade de dados (`Silver`)** | Sem `drop_duplicates()`; filtro de `StockCode` ineficaz; 25% das vendas sem `CustomerID` descartadas | Remove **5.268 duplicatas**, **3.037 não-produtos** (`M`/`POST`/`DOT`/`D`/`BANK CHARGES`) e **1.058 `preço ≤ 0`**; preserva **£1,51M** de clientes convidados para receita global |
+| **Integridade financeira e RFM** | Monetary bruto (incluía estornos de £245k minutos após a compra) + 24,5% em `"Outros"` | **Receita Bruta (£10,25M) vs. Estornos (-£475,9k) vs. Líquida (£9,77M)** + **RFM Líquido** determinístico (10 contas 100% estornadas excluídas; **Campeões: 29,8% geram 75,0% da receita**) |
+| **Cobertura e auditoria (`read_outputs.py`)** | 19 gráficos sem texto; cancelamento por país e Market Basket pendentes | **0 gráficos sem texto**, todas as 6 perguntas respondidas (incluindo **Market Basket com lift até 22,9×**), `pytest` (**4/4**, 0 warnings) e `ruff` (**0 erros**) |
+
+> O ganho mais visível do fluxo Humano + IA nos dois cases foi a **velocidade e precisão de auditoria**: em vez de inspecionar JSONs de 1,36–2,56 MB cheios de base64, o agente leu todos os outputs em texto limpo via `read_outputs.py`, diagnosticou pontos reais de engenharia/negócio e executou a migração com testes e visualizações sincronizados.
