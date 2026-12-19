@@ -19,8 +19,8 @@
 # 1. Antes de explorar aqui, você pode inspecionar o arquivo pelo terminal com:
 #    `uv run .agents/skills/jupytext-notebooks/scripts/profile_data.py data/bronze/SEU_ARQUIVO.csv --target SEU_ALVO`
 # 2. Leia a base em `data/silver/` (ou direto de `data/bronze/` em projetos simples).
-# 3. Use os helpers de `src/ds_workflow/viz.py` para que cada gráfico já saia com
-#    **descrição calculada + tabela** ("pra IA ver") na mesma célula.
+# 3. Use os helpers de `src/ds_workflow/viz.py` para gerar visualizações auditáveis
+#    em texto (**gráfico + resumo calculado + tabela**) na mesma célula.
 # 4. Depois de rodar, audite via:
 #    `uv run .agents/skills/jupytext-notebooks/scripts/read_outputs.py notebooks/01_eda.ipynb`
 
@@ -49,14 +49,14 @@ else:
     print(f"Coloque seu dataset em `{DATASET_PATH}` e atualize as constantes acima para rodar a EDA.")
 
 # %% [markdown]
-# ## 1. Exemplo de gráfico categórico ("pra IA ver")
+# ## 1. Exemplo de gráfico categórico (gráfico + resumo + tabela)
 
 # %%
 if df is not None and EXAMPLE_CATEGORY_COL in df.columns and TARGET_COL in df.columns:
     _ = plot_rate_by_category(df, category_col=EXAMPLE_CATEGORY_COL, target_col=TARGET_COL)
 
 # %% [markdown]
-# ## 2. Exemplo de distribuição numérica ("pra IA ver")
+# ## 2. Exemplo de distribuição numérica (gráfico + resumo + tabela)
 
 # %%
 if df is not None and EXAMPLE_NUMERIC_COL in df.columns and TARGET_COL in df.columns:

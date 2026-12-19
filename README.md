@@ -53,7 +53,7 @@ flowchart LR
 | Decisão | Motivação prática |
 | :--- | :--- |
 | **Jupytext (`py:percent` ↔ `.ipynb`)** | A IA edita apenas `.py` (diff limpo no Git, zero erro de JSON); o humano visualiza e apresenta o `.ipynb` com gráficos. |
-| **Padrão *"pra IA ver"* (`src/ds_workflow/viz.py`)** | Cada helper gera **gráfico + descrição calculada + tabela** da mesma agregação na mesma célula — o humano lê o gráfico e a IA audita os números exatos. |
+| **Visualizações auditáveis em texto (`src/ds_workflow/viz.py`)** | Cada helper gera **gráfico + resumo calculado + tabela** da mesma agregação na mesma célula — o humano lê o gráfico e a IA audita os números exatos. |
 | **`scripts/read_outputs.py`** | Lê saídas de `.ipynb` sem carregar JSON nem base64, limpa ANSI do Colab, mostra contexto por célula e sinaliza `[AVISO]` se um gráfico não tiver descrição em texto. |
 | **`scripts/profile_data.py`** | Perfila CSV/Parquet pelo terminal em segundos (`shape`, nulos, duplicatas, alertas de coluna constante/ID e balanço do alvo) antes mesmo de abrir notebook. |
 | **Medalhão leve + fronteira anti-leakage** | `bronze/` é imutável; `silver/` faz só limpeza determinística linha a linha; `gold/` faz agregações *point-in-time*. Imputação, scaling e encoding ficam no `Pipeline` (`fit` apenas no treino). |
@@ -84,7 +84,7 @@ ds-ai-workflow/
 │   │   └── ds-workflow.md                  # Regras curtas (anti-leakage, Medalhão, src/ vs notebooks/)
 │   └── skills/
 │       └── jupytext-notebooks/
-│           ├── SKILL.md                    # Procedimento Jupytext + "pra IA ver" + Colab/uv
+│           ├── SKILL.md                    # Procedimento Jupytext + visualizações auditáveis + Colab/uv
 │           └── scripts/
 │               ├── read_outputs.py         # Auditoria limpa de saídas de .ipynb
 │               └── profile_data.py         # Perfilamento rápido de CSV/Parquet
@@ -102,7 +102,7 @@ ds-ai-workflow/
 │       ├── features.py                     # ColumnTransformer anti-leakage
 │       ├── train.py                        # Treino base com log estruturado
 │       ├── experiments.py                  # Leitura/escrita de `experiments/runs.jsonl`
-│       └── viz.py                          # Helpers "pra IA ver" (gráfico + texto + tabela)
+│       └── viz.py                          # Visualizações auditáveis (gráfico + resumo + tabela)
 ├── tests/
 │   └── test_workflow.py                    # Testes de determinismo, anti-leakage e scripts
 ├── pyproject.toml
@@ -138,7 +138,7 @@ uv run jupytext --from py:percent --to notebook --set-kernel python3 --execute n
 uv run .agents/skills/jupytext-notebooks/scripts/read_outputs.py notebooks/01_eda.ipynb
 ```
 
-### 3. Exemplo do padrão *"pra IA ver"*
+### 3. Exemplo de visualização auditável em texto (gráfico + resumo + tabela)
 
 Em `notebooks/01_eda.py`, uma única chamada de `src/ds_workflow/viz.py` gera o gráfico visual **e** a descrição calculada + tabela no mesmo output:
 
@@ -169,7 +169,7 @@ O primeiro projeto real migrado para esta arquitetura foi o [**One Bank — Prev
 | Dimensão | Protótipo inicial (v1) | Após adoção do DS-AI Workflow (v2) |
 | :--- | :--- | :--- |
 | **Estrutura** | 1 notebook monolítico (1,36 MB, 94 células) | Pacote `src/` modular + 2 notebooks finos pareados (`py:percent` ↔ `.ipynb`) |
-| **Auditoria pela IA (`read_outputs.py`)** | 18 gráficos sem descrição textual | **0 gráficos sem texto** (padrão *"pra IA ver"* via `viz.py`) |
+| **Auditoria pela IA (`read_outputs.py`)** | 18 gráficos sem descrição textual | **0 gráficos sem texto** (visualizações auditáveis via `viz.py`) |
 | **Pré-processamento & SMOTE** | Sem `StandardScaler` + SMOTE fixo em todos os modelos | `StandardScaler` + benchmark com vs. sem SMOTE em `runs.jsonl` (`LogisticRegression` +3,8 p.p. em AUC; **XGBoost sem SMOTE** liderou com **0,8746 ROC-AUC / 0,7245 PR-AUC** no teste) |
 | **Escolha de limiar e ROI** | Régua fixa `0.30` avaliada no teste | Otimização **OOF no treino** (`thr = 0.06`, ótimo de Bayes) + ROI na mesma base contábil (**+R$ 776,3k** irrestrito · **+R$ 622,8k / 892,8% ROI** em capacidade restrita) |
 | **Reprodutibilidade & qualidade** | `requirements.txt` manual, zero testes | `pyproject.toml` + `uv` (Python 3.12), `pytest` (**5/5**) e `ruff` (**0 erros**) |

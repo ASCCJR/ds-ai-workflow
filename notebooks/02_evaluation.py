@@ -35,7 +35,7 @@ else:
     print(runs_df.to_string(index=False))
 
 # %% [markdown]
-# ## 1. Curva ROC e Matriz de Confusão ("pra IA ver")
+# ## 1. Curva ROC e Matriz de Confusão (gráfico + resumo + tabela)
 
 # %%
 if preds_path.is_file():
