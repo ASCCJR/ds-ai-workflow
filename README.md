@@ -10,7 +10,7 @@
   <img src="https://img.shields.io/badge/Tests-pytest-0A9EDC?style=flat-square&logo=pytest&logoColor=white" alt="pytest">
 </p>
 
-<h3 align="center">Template enxuto para projetos de Ciência de Dados, EDA e Machine Learning com fluxo híbrido Humano + IA</h3>
+<h3 align="center">Template para projetos de Ciência de Dados, EDA e Machine Learning com fluxo híbrido Humano + IA</h3>
 
 <p align="center">
   Notebooks visuais e organizados para leitura humana • Código limpo, testável e auditável em texto para agentes de IA • Arquitetura Medalhão leve com fronteira explícita anti-leakage.
