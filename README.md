@@ -8,6 +8,7 @@
   <img src="https://img.shields.io/badge/Notebooks-Jupytext%20py%3Apercent-F37626?style=flat-square&logo=jupyter&logoColor=white" alt="Jupytext">
   <img src="https://img.shields.io/badge/ML-scikit--learn-F7931E?style=flat-square&logo=scikitlearn&logoColor=white" alt="scikit-learn">
   <img src="https://img.shields.io/badge/Tests-pytest-0A9EDC?style=flat-square&logo=pytest&logoColor=white" alt="pytest">
+  <a href="https://github.com/ASCCJR/ds-ai-workflow/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/ASCCJR/ds-ai-workflow/ci.yml?style=flat-square&label=CI" alt="CI"></a>
 </p>
 
 <h3 align="center">Template para projetos de Ciência de Dados, EDA e Machine Learning com fluxo híbrido Humano + IA</h3>
@@ -79,6 +80,9 @@ Este template foi desenhado para **evitar over-engineering**:
 ds-ai-workflow/
 ├── assets/
 │   └── banner.png                          # Capa do README
+├── .github/
+│   └── workflows/
+│       └── ci.yml                          # GitHub Actions CI (uv sync, ruff e pytest)
 ├── .agents/
 │   ├── rules/
 │   │   └── ds-workflow.md                  # Regras curtas (anti-leakage, Medalhão, src/ vs notebooks/)
@@ -105,8 +109,10 @@ ds-ai-workflow/
 │       └── viz.py                          # Visualizações auditáveis (gráfico + resumo + tabela)
 ├── tests/
 │   └── test_workflow.py                    # Testes de determinismo, anti-leakage (quebra deliberada) e scripts
+├── AGENTS.md                               # Ponteiro universal para agentes de IA (Antigravity, Codex, Cursor, etc.)
 ├── pyproject.toml
 ├── .python-version
+├── .gitattributes                          # Padroniza LF entre Windows local e Colab/Linux
 ├── .env.example
 └── .gitignore
 ```
