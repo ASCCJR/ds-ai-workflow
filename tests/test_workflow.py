@@ -1,4 +1,4 @@
-"""Testes unitários dos componentes genéricos do DS-AI Workflow."""
+"""Testes unitários dos componentes genéricos e guards de rigor do DS-AI Workflow."""
 
 from __future__ import annotations
 
@@ -9,12 +9,26 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import pytest
+from sklearn.feature_selection import SelectKBest, f_classif
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import train_test_split
+from sklearn.pipeline import Pipeline
 
 from ds_workflow import PROJECT_ROOT
 from ds_workflow.etl import build_silver
-from ds_workflow.experiments import load_runs, log_run
+from ds_workflow.experiments import (
+    assert_no_group_leakage,
+    compare_paired_scores,
+    load_runs,
+    log_run,
+)
 from ds_workflow.features import build_tabular_preprocessor
-from ds_workflow.train import train_binary_classification
+from ds_workflow.train import (
+    evaluate_binary_predictions,
+    run_label_permutation_check,
+    train_binary_classification,
+)
 
 
 def _tiny_tabular_df() -> pd.DataFrame:
@@ -70,7 +84,128 @@ def test_log_and_load_runs_jsonl(tmp_path: Path) -> None:
     df_runs = load_runs(runs_file)
     assert len(df_runs) == 1
     assert df_runs.loc[0, "model"] == "dummy"
+    assert df_runs.loc[0, "split_role"] == "validation"
     assert np.isclose(df_runs.loc[0, "metrics_val_roc_auc"], 0.5)
+
+
+def test_held_out_budget_warns_and_blocks_in_strict_mode(tmp_path: Path) -> None:
+    runs_file = tmp_path / "runs.jsonl"
+
+    with pytest.raises(ValueError, match="split_role inválido"):
+        log_run(
+            model="bad",
+            split="final",
+            split_role="test_final",  # type: ignore[arg-type]
+            metrics={"roc_auc": 0.8},
+            runs_path=runs_file,
+        )
+
+    first = log_run(
+        model="xgb_final",
+        split="held_out_20",
+        split_role="held_out",
+        metrics={"roc_auc": 0.87},
+        runs_path=runs_file,
+    )
+    assert first["held_out_access_index"] == 1
+
+    # Quebra deliberada: 2º acesso bloqueado no modo estrito sem gravar no arquivo
+    with pytest.raises(RuntimeError, match="excede o orçamento"):
+        log_run(
+            model="xgb_tuned_again",
+            split="held_out_20",
+            split_role="held_out",
+            metrics={"roc_auc": 0.88},
+            runs_path=runs_file,
+            strict_held_out=True,
+        )
+    assert len(load_runs(runs_file)) == 1
+
+    # Modo padrão emite aviso explícito e registra o índice do acesso
+    with pytest.warns(UserWarning, match="Acesso #2"):
+        second = log_run(
+            model="xgb_tuned_again",
+            split="held_out_20",
+            split_role="held_out",
+            metrics={"roc_auc": 0.88},
+            runs_path=runs_file,
+        )
+    assert second["held_out_access_index"] == 2
+
+
+def test_assert_no_group_leakage_catches_overlapping_entities() -> None:
+    # Splits disjuntos passam (ignorando nulos)
+    assert_no_group_leakage(["C001", "C002", None], ["C003", "C004", np.nan], entity_name="cliente")
+
+    # Quebra deliberada: 2 clientes cruzam treino e validação
+    with pytest.raises(ValueError, match=r"Group leakage detectado: 2 cliente\(s\)"):
+        assert_no_group_leakage(
+            ["C001", "C002", "C003"],
+            ["C002", "C003", "C004"],
+            entity_name="cliente",
+        )
+
+
+def test_compare_paired_scores_distinguishes_gain_from_noise() -> None:
+    base = [0.800, 0.810, 0.790, 0.820, 0.805]
+    better = [0.845, 0.855, 0.838, 0.862, 0.850]
+    noisy = [0.803, 0.806, 0.794, 0.817, 0.807]
+
+    gain = compare_paired_scores(base, better)
+    assert gain["verdict"] == "confirmed_gain"
+    assert gain["crosses_zero"] is False
+    assert gain["ci_low"] > 0.0
+
+    noise = compare_paired_scores(base, noisy)
+    assert noise["verdict"] == "noise"
+    assert noise["crosses_zero"] is True
+
+    loss = compare_paired_scores(better, base)
+    assert loss["verdict"] == "confirmed_loss"
+    assert loss["crosses_zero"] is False
+    assert loss["ci_high"] < 0.0
+
+
+def test_label_permutation_check_passes_clean_and_fails_on_deliberate_leakage() -> None:
+    rng = np.random.default_rng(7)
+    X_noise = pd.DataFrame(rng.normal(size=(120, 400)))
+    y_bin = pd.Series(rng.integers(0, 2, size=120), name="target")
+
+    def clean_harness(y_perm: pd.Series) -> float:
+        X_tr, X_va, y_tr, y_va = train_test_split(
+            X_noise, y_perm, test_size=0.3, random_state=42, stratify=y_perm
+        )
+        pipe = Pipeline(
+            [
+                ("select", SelectKBest(f_classif, k=10)),
+                ("clf", LogisticRegression(max_iter=500)),
+            ]
+        )
+        pipe.fit(X_tr, y_tr)
+        prob = pipe.predict_proba(X_va)[:, 1]
+        return evaluate_binary_predictions(y_va, prob)["roc_auc"]
+
+    def leaky_harness(y_perm: pd.Series) -> float:
+        # Quebra deliberada: seleção de features ANTES do split vaza y_perm para a validação
+        X_selected = SelectKBest(f_classif, k=10).fit_transform(X_noise, y_perm)
+        X_tr, X_va, y_tr, y_va = train_test_split(
+            X_selected, y_perm, test_size=0.3, random_state=42, stratify=y_perm
+        )
+        clf = LogisticRegression(max_iter=500).fit(X_tr, y_tr)
+        prob = clf.predict_proba(X_va)[:, 1]
+        return evaluate_binary_predictions(y_va, prob)["roc_auc"]
+
+    clean_res = run_label_permutation_check(clean_harness, y_bin, max_null_roc_auc=0.65)
+    assert clean_res["passed"] is True
+
+    leaky_res = run_label_permutation_check(leaky_harness, y_bin, max_null_roc_auc=0.65)
+    assert leaky_res["passed"] is False
+    assert leaky_res["null_roc_auc"] > 0.70
+
+    with pytest.raises(RuntimeError, match="Leakage detectado"):
+        run_label_permutation_check(
+            leaky_harness, y_bin, max_null_roc_auc=0.65, raise_on_failure=True
+        )
 
 
 def test_train_binary_classification_logs_and_beats_baseline(tmp_path: Path) -> None:
@@ -88,7 +223,11 @@ def test_train_binary_classification_logs_and_beats_baseline(tmp_path: Path) -> 
     )
     assert len(records) == 2
     by_model = {r["model"]: r for r in records}
-    assert by_model["logistic_regression"]["metrics"]["val_roc_auc"] > by_model["dummy_baseline"]["metrics"]["val_roc_auc"]
+    assert by_model["dummy_baseline"]["split_role"] == "validation"
+    assert (
+        by_model["logistic_regression"]["metrics"]["val_roc_auc"]
+        > by_model["dummy_baseline"]["metrics"]["val_roc_auc"]
+    )
     assert preds_file.is_file()
 
 

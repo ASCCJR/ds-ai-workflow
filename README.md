@@ -58,7 +58,7 @@ flowchart LR
 | **`scripts/profile_data.py`** | Perfila CSV/Parquet pelo terminal em segundos (`shape`, nulos, duplicatas, alertas de coluna constante/ID e balanço do alvo) antes mesmo de abrir notebook. |
 | **Medalhão leve + fronteira anti-leakage** | `bronze/` é imutável; `silver/` faz só limpeza determinística linha a linha; `gold/` faz agregações *point-in-time*. Imputação, scaling e encoding ficam no `Pipeline` (`fit` apenas no treino). |
 | **`src/` testável + `notebooks/` finos** | Lógica reutilizável vai em `src/ds_workflow/` coberta por `pytest`; notebooks só importam de `src/`, geram figuras e contam a narrativa das etapas do CRISP-DM. |
-| **`experiments/runs.jsonl`** | 1 linha JSON por experimento (modelo, split, métricas de treino/validação) — leve, legível pela IA e sem exigir servidor MLflow logo no início. |
+| **`experiments/runs.jsonl` + guards de rigor** | 1 linha JSON por experimento com `split_role` (`cv`/`validation`/`held_out`) e orçamento de `held_out`, checagem de *group leakage*, comparação pareada com IC (`compare_paired_scores`) e teste de permutação de rótulos. |
 | **`uv` + `pyproject.toml`** | Ambiente reproduzível em segundos no Windows, Linux e macOS, sem depender de Python global no `PATH`. |
 
 ---
@@ -100,11 +100,11 @@ ds-ai-workflow/
 │   └── ds_workflow/
 │       ├── etl.py                          # Template determinístico Bronze -> Silver -> Gold
 │       ├── features.py                     # ColumnTransformer anti-leakage
-│       ├── train.py                        # Treino base com log estruturado
-│       ├── experiments.py                  # Leitura/escrita de `experiments/runs.jsonl`
+│       ├── train.py                        # Treino base, métricas centralizadas e null check de permutação
+│       ├── experiments.py                  # `runs.jsonl`, budget de `held_out`, group leakage e IC pareado
 │       └── viz.py                          # Visualizações auditáveis (gráfico + resumo + tabela)
 ├── tests/
-│   └── test_workflow.py                    # Testes de determinismo, anti-leakage e scripts
+│   └── test_workflow.py                    # Testes de determinismo, anti-leakage (quebra deliberada) e scripts
 ├── pyproject.toml
 ├── .python-version
 ├── .env.example
