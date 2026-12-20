@@ -176,7 +176,7 @@ Dois projetos públicos foram migrados de notebooks monolíticos exploratórios 
 | **Escolha de limiar e ROI** | Régua fixa `0.30` avaliada no teste | Otimização **OOF no treino** (`thr = 0.06`, ótimo de Bayes) + ROI na mesma base contábil (**+R$ 776,3k** irrestrito · **+R$ 622,8k / 892,8% ROI** em capacidade restrita) |
 | **Reprodutibilidade & qualidade** | `requirements.txt` manual, zero testes | `pyproject.toml` + `uv` (Python 3.12), `pytest` (**5/5**) e `ruff` (**0 erros**) |
 
-### 2. EDA Pesada e Arquitetura Medalhão — [Online Retail EDA](https://github.com/ASCCJR/Online_Retail_EDA) ([PR #1](https://github.com/ASCCJR/Online_Retail_EDA/pull/1))
+### 2. EDA e Arquitetura Medalhão — [Online Retail EDA](https://github.com/ASCCJR/Online_Retail_EDA) ([PR #1](https://github.com/ASCCJR/Online_Retail_EDA/pull/1))
 
 | Dimensão | Protótipo inicial (v1) | Após adoção do DS-AI Workflow (v2) |
 | :--- | :--- | :--- |
