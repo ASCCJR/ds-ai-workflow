@@ -1,0 +1,17 @@
+# Padroniza fim de linha LF para evitar diffs falsos entre Windows local e Colab/Linux
+* text=auto
+
+*.py text eol=lf
+*.ipynb text eol=lf
+*.md text eol=lf
+*.toml text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.json text eol=lf
+*.jsonl text eol=lf
+*.sh text eol=lf
+*.ps1 text eol=crlf
+
+*.png binary
+*.jpg binary
+*.parquet binary
